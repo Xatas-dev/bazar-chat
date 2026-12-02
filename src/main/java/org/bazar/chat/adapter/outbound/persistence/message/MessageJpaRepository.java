@@ -48,6 +48,4 @@ public interface MessageJpaRepository extends JpaRepository<Message, Long> {
      * @param updatedAt Дата обновления
      */
     void deleteAllByVisibleFalseAndUpdatedAtLessThan(Instant updatedAt);
-
-    List<Message> findAllByChatId(Long chatId);
 }

@@ -15,6 +15,7 @@ import org.bazar.chat.app.api.persona.model.UserDto;
 import org.bazar.chat.app.api.reaction.MessageReactionRepository;
 import org.bazar.chat.app.impl.service.encryption.ChatEncryptionService;
 import org.bazar.chat.app.impl.service.message.MessageAllowedActionsResolver;
+import org.bazar.chat.app.impl.service.message.MessageUserIdsCollector;
 import org.bazar.chat.app.impl.service.message.ReplyMessageCollector;
 import org.bazar.chat.app.impl.service.user.UserLoader;
 import org.bazar.chat.domain.chat.Chat;
@@ -43,13 +44,17 @@ public class GetChatMessagesUseCase implements GetChatMessagesInbound {
     private final UserLoader userLoader;
     private final ReplyMessageCollector replyMessageCollector;
     private final MessageAllowedActionsResolver messageAllowedActionsResolver;
+    private final MessageUserIdsCollector messageUserIdsCollector;
     private final AuthenticationService authenticationService;
     private final ChatEncryptionService chatEncryptionService;
 
     @Override
     public Page<GetMessageDto> execute(Long chatId, Pageable pageable) {
         Page<Message> messages = messageRepository.findAllVisibleByChatId(chatId, pageable);
-        Map<UUID, UserDto> usersMap = userLoader.loadUsersForMessages(messages.getContent());
+        List<UUID> userIds = messages.stream()
+                .flatMap(message -> messageUserIdsCollector.getUserIdsOf(message).stream())
+                .toList();
+        Map<UUID, UserDto> usersMap = userLoader.loadUsers(userIds);
         SecretKey dek = getDek(chatId);
         return messages.map(message -> {
                     UserDto user = usersMap.get(message.getUserId());
