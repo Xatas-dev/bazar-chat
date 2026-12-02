@@ -4,6 +4,7 @@ import lombok.RequiredArgsConstructor;
 import org.bazar.authorization.sdk.Permission;
 import org.bazar.chat.adapter.inbound.rest.message.dto.V1CreateMessageRequest;
 import org.bazar.chat.adapter.inbound.rest.message.dto.V1DeleteMessageRequest;
+import org.bazar.chat.adapter.inbound.rest.message.dto.V1GetMessageReadersResponse;
 import org.bazar.chat.adapter.inbound.rest.message.dto.V1GetMessageResponse;
 import org.bazar.chat.adapter.inbound.rest.message.dto.V1UpdateChatMessageRequest;
 import org.bazar.chat.app.api.auth.Authorize;
@@ -11,8 +12,11 @@ import org.bazar.chat.app.api.message.CreateMessageInbound;
 import org.bazar.chat.app.api.message.DeleteMessagesInbound;
 import org.bazar.chat.app.api.message.EditMessageContentInbound;
 import org.bazar.chat.app.api.message.GetChatMessagesInbound;
+import org.bazar.chat.app.api.message.GetMessageReadersInbound;
 import org.bazar.chat.app.api.message.dto.CreateMessageDto;
 import org.bazar.chat.app.api.message.dto.GetMessageDto;
+import org.bazar.chat.app.api.message.dto.GetMessageReadersDto;
+import org.bazar.chat.app.api.message.dto.GetMessageReadersResultDto;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.web.PageableDefault;
@@ -35,6 +39,7 @@ public class MessageController implements MessageControllerSwagger {
     private final CreateMessageInbound createMessageInbound;
     private final DeleteMessagesInbound deleteMessagesInbound;
     private final EditMessageContentInbound editMessageContentInbound;
+    private final GetMessageReadersInbound getMessageReadersInbound;
 
     @PostMapping
     @Authorize(permission = Permission.CHAT_MESSAGES_WRITE)
@@ -69,5 +74,16 @@ public class MessageController implements MessageControllerSwagger {
                                                   @RequestBody V1UpdateChatMessageRequest updateChatMessageRequest) {
         editMessageContentInbound.execute(restMessageMapper.toUpdateMessageDto(chatId, messageId, updateChatMessageRequest.newContent()));
         return ResponseEntity.ok().build();
+    }
+
+    @GetMapping("/{messageId}/readers")
+    @Authorize(permission = Permission.CHAT_MESSAGES_READ)
+    public ResponseEntity<V1GetMessageReadersResponse> getMessageReaders(@PathVariable String spaceId,
+                                                                         @PathVariable String chatId,
+                                                                         @PathVariable String messageId) {
+        GetMessageReadersDto getMessageReadersDto =
+                restMessageMapper.toGetMessageReadersDto(Long.parseLong(chatId), Long.parseLong(messageId));
+        GetMessageReadersResultDto result = getMessageReadersInbound.execute(getMessageReadersDto);
+        return ResponseEntity.ok(restMessageMapper.toV1GetMessageReadersResponse(result));
     }
 }

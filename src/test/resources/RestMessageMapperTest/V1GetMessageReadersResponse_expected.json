@@ -1,0 +1,16 @@
+{
+  "readers": [
+    {
+      "avatarUrl": "URL 1",
+      "displayName": "NAME 1",
+      "status": "EXIST",
+      "userId": "f2be31c5-c897-4700-8566-73c7230608f6"
+    },
+    {
+      "avatarUrl": "URL 2",
+      "displayName": "NAME 2",
+      "status": "UNKNOWN",
+      "userId": "6557c07e-0ee5-4233-9afb-536e2bd04922"
+    }
+  ]
+}
