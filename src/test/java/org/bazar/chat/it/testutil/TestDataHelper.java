@@ -3,6 +3,7 @@ package org.bazar.chat.it.testutil;
 import builder.ChatBuilder;
 import builder.MessageBuilder;
 import builder.MessageReactionBuilder;
+import builder.MessageReadReceiptBuilder;
 import builder.V1CreateMessageRequestBuilder;
 import com.fasterxml.jackson.core.type.TypeReference;
 import jakarta.transaction.Transactional;
@@ -10,6 +11,7 @@ import lombok.RequiredArgsConstructor;
 import org.bazar.chat.adapter.inbound.rest.chat.dto.V1CreateChatResponse;
 import org.bazar.chat.adapter.outbound.persistence.chat.ChatJpaRepository;
 import org.bazar.chat.adapter.outbound.persistence.message.MessageJpaRepository;
+import org.bazar.chat.adapter.outbound.persistence.messagereadreceipt.MessageReadReceiptJpaRepository;
 import org.bazar.chat.adapter.outbound.persistence.reaction.MessageReactionJpaRepository;
 import org.bazar.chat.domain.chat.Chat;
 import org.bazar.chat.domain.message.Message;
@@ -35,6 +37,7 @@ public class TestDataHelper {
     private final ChatJpaRepository chatJpaRepository;
     private final MessageJpaRepository messageJpaRepository;
     private final MessageReactionJpaRepository messageReactionJpaRepository;
+    private final MessageReadReceiptJpaRepository messageReadReceiptJpaRepository;
     private final RestTestUtil restTestUtil;
 
     public Chat createChatWith(Long spaceId) {
@@ -110,7 +113,12 @@ public class TestDataHelper {
         messageJpaRepository.findAll().stream().max(Comparator.comparing(Message::getCreatedAt)).orElseThrow();
     }
 
+    public void createMessageReadReceiptWith(Message message, UUID userId) {
+        messageReadReceiptJpaRepository.save(MessageReadReceiptBuilder.buildWith(message, userId));
+    }
+
     public void clearTables() {
+        messageReadReceiptJpaRepository.deleteAll();
         messageReactionJpaRepository.deleteAll();
         messageJpaRepository.deleteAll();
         chatJpaRepository.deleteAll();
