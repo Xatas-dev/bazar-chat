@@ -1,11 +1,11 @@
 package org.bazar.chat.it.controller;
 
-import builder.JwtBuilder;
 import builder.V1CreateMessageRequestBuilder;
 import builder.V1DeleteMessageRequestBuilder;
 import builder.V1UpdateChatMessageRequestBuilder;
 import com.fasterxml.jackson.core.type.TypeReference;
 import org.bazar.chat.adapter.inbound.rest.message.dto.V1DeleteMessageRequest;
+import org.bazar.chat.adapter.inbound.rest.message.dto.V1GetMessageReadersResponse;
 import org.bazar.chat.adapter.inbound.rest.message.dto.V1GetMessageResponse;
 import org.bazar.chat.adapter.inbound.rest.message.dto.V1UpdateChatMessageRequest;
 import org.bazar.chat.app.api.message.dto.AllowedActions;
@@ -22,6 +22,7 @@ import java.util.Map;
 import java.util.UUID;
 
 import static builder.ChatBuilder.DEFAULT_SPACE_ID;
+import static builder.JwtBuilder.TEST_USER_ID;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
@@ -33,6 +34,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 public class MessageControllerIntegrationTest extends AbstractControllerIntegrationTest {
     private static final TypeReference<RestPageImpl<V1GetMessageResponse>> TYPE_REF_PAGE_V1_GET_MESSAGE_RESPONSE = new TypeReference<>() {};
+    private static final TypeReference<V1GetMessageReadersResponse> TYPE_REF_V1_GET_MESSAGE_READERS_RESPONSE = new TypeReference<>() {};
     private static final String CONTENT1 = "content1content1content1content1content1content1content1content1content1content1";
     private static final String CONTENT2 = "content2";
     private static final String CONTENT3 = "content3";
@@ -42,7 +44,7 @@ public class MessageControllerIntegrationTest extends AbstractControllerIntegrat
     void setUp() {
         wireMockTestHelper.startMockBazarPersonaServer();
         wireMockTestHelper.startMockBazarSpaceServer();
-        wireMockTestHelper.stubBazarPersonaGetUsers_200(List.of(JwtBuilder.TEST_USER_ID), "/MessageControllerIntegrationTest/PersonaGetUsersResponse.json");
+        wireMockTestHelper.stubBazarPersonaGetUsers_200(List.of(TEST_USER_ID), "/MessageControllerIntegrationTest/PersonaGetUsersResponse.json");
         wireMockTestHelper.stubBazarSpaceGetUsers_200(DEFAULT_SPACE_ID.toString(), "/MessageControllerIntegrationTest/SpaceGetUsersResponse.json");
         when(bazarAuthorizationClient.authorize(any())).thenReturn(true);
     }
@@ -154,12 +156,12 @@ public class MessageControllerIntegrationTest extends AbstractControllerIntegrat
     void getMessagesByChatId_success() throws Exception {
         Long chatId = testDataHelper.createRealChat().id();
         Chat chat = chatJpaRepository.findById(chatId).orElseThrow();
-        Message replyedMessage = testDataHelper.createRealMessage(chatId, CONTENT1, JwtBuilder.TEST_USER_ID, true);
+        Message replyedMessage = testDataHelper.createRealMessage(chatId, CONTENT1, TEST_USER_ID, true);
         Message commonMessage = testDataHelper.createRealMessage(chatId, CONTENT2, UUID.fromString("baed9d65-046e-4616-9515-1e4237134f31"), true, replyedMessage.getId());
-        testDataHelper.createRealMessage(chatId, CONTENT3, JwtBuilder.TEST_USER_ID, false);
+        testDataHelper.createRealMessage(chatId, CONTENT3, TEST_USER_ID, false);
         Reaction reaction = reactionJpaRepository.findById(REACTION_1ID).orElseThrow();
         testDataHelper.createMessageReactionWith(commonMessage, reaction, UUID.randomUUID());
-        testDataHelper.createMessageReactionWith(commonMessage, reaction, JwtBuilder.TEST_USER_ID);
+        testDataHelper.createMessageReactionWith(commonMessage, reaction, TEST_USER_ID);
         testDataHelper.createMessageReactionWith(replyedMessage, reaction, UUID.randomUUID());
 
         List<V1GetMessageResponse> response = restTestUtil.getPerform(
@@ -209,8 +211,8 @@ public class MessageControllerIntegrationTest extends AbstractControllerIntegrat
     @DisplayName("Успешное удаление сообщений")
     void deleteMessages_success() throws Exception {
         Chat chat = testDataHelper.createChatWith(DEFAULT_SPACE_ID);
-        Message message1 = testDataHelper.createMessageWith(chat, JwtBuilder.TEST_USER_ID, true);
-        Message message2 = testDataHelper.createMessageWith(chat, JwtBuilder.TEST_USER_ID, false);
+        Message message1 = testDataHelper.createMessageWith(chat, TEST_USER_ID, true);
+        Message message2 = testDataHelper.createMessageWith(chat, TEST_USER_ID, false);
         V1DeleteMessageRequest request = V1DeleteMessageRequestBuilder.buildWith(List.of(message1.getId(), message2.getId()));
 
         restTestUtil.deletePerform(
@@ -250,7 +252,7 @@ public class MessageControllerIntegrationTest extends AbstractControllerIntegrat
     @DisplayName("Успешное редактирование сообщения")
     void updateMessage_success() throws Exception {
         Long chatId = testDataHelper.createRealChat().id();
-        Message message = testDataHelper.createRealMessage(chatId, CONTENT1, JwtBuilder.TEST_USER_ID, true);
+        Message message = testDataHelper.createRealMessage(chatId, CONTENT1, TEST_USER_ID, true);
         V1UpdateChatMessageRequest request = V1UpdateChatMessageRequestBuilder.buildWith(CONTENT2);
 
         restTestUtil.patchPerform(
@@ -266,5 +268,40 @@ public class MessageControllerIntegrationTest extends AbstractControllerIntegrat
         Chat chat = chatJpaRepository.findById(chatId).orElseThrow();
         String newContent = chatEncryptionService.decrypt(messageResult, chatEncryptionService.getDek(chat));
         assertEquals(CONTENT2, newContent);
+    }
+
+    @Test
+    @DisplayName("Успешное получение прочитавших сообщение")
+    void getMessageReaders_success() throws Exception {
+        Long chatId = testDataHelper.createRealChat().id();
+        Message message = testDataHelper.createRealMessage(chatId, CONTENT1, TEST_USER_ID, true);
+        testDataHelper.createMessageReadReceiptWith(message, TEST_USER_ID);
+
+        V1GetMessageReadersResponse result = restTestUtil.getPerform(
+                String.format(GET_MESSAGE_READERS_API_URL, DEFAULT_SPACE_ID, chatId, message.getId()),
+                Map.of(),
+                TYPE_REF_V1_GET_MESSAGE_READERS_RESPONSE,
+                Map.of(),
+                status().isOk()
+        );
+
+        assertNotNull(result);
+        assertNotNull(result.readers());
+        assertEquals(1, result.readers().size());
+        V1GetMessageReadersResponse.V1MessageReaderResponse reader = result.readers().getFirst();
+        assertEquals(TEST_USER_ID, reader.userId());
+        assertEquals("EXIST", reader.status());
+    }
+
+    @Test
+    @DisplayName("Неуспешное получение прочитавших сообщение")
+    void getMessageReaders_failed_messageNotFound() throws Exception {
+        restTestUtil.getPerform(
+                String.format(GET_MESSAGE_READERS_API_URL, 1, 1, 1),
+                Map.of(),
+                TYPE_REFERENCE_STRING,
+                Map.of(),
+                status().isNotFound()
+        );
     }
 }

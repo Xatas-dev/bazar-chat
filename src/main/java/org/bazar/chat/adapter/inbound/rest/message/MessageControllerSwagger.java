@@ -3,6 +3,7 @@ package org.bazar.chat.adapter.inbound.rest.message;
 import io.swagger.v3.oas.annotations.Operation;
 import org.bazar.chat.adapter.inbound.rest.message.dto.V1CreateMessageRequest;
 import org.bazar.chat.adapter.inbound.rest.message.dto.V1DeleteMessageRequest;
+import org.bazar.chat.adapter.inbound.rest.message.dto.V1GetMessageReadersResponse;
 import org.bazar.chat.adapter.inbound.rest.message.dto.V1GetMessageResponse;
 import org.bazar.chat.adapter.inbound.rest.message.dto.V1UpdateChatMessageRequest;
 import org.springframework.data.domain.Page;
@@ -21,4 +22,7 @@ public interface MessageControllerSwagger {
 
     @Operation(summary = "Update message content", description = "Update the content of a specific message in a chat")
     ResponseEntity<Void> updateChatMessage(Long spaceId, Long chatId, Long messageId, V1UpdateChatMessageRequest updateChatMessageRequest);
+
+    @Operation(summary = "Get message readers", description = "Get message readers")
+    ResponseEntity<V1GetMessageReadersResponse> getMessageReaders(String spaceId, String chatId, String messageId);
 }

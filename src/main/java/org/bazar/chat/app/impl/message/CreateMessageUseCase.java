@@ -17,6 +17,7 @@ import org.bazar.chat.app.api.space.SpaceService;
 import org.bazar.chat.app.api.space.dto.SpaceUserDto;
 import org.bazar.chat.app.impl.service.encryption.ChatEncryptionService;
 import org.bazar.chat.app.impl.service.message.MessageAllowedActionsResolver;
+import org.bazar.chat.app.impl.service.message.MessageUserIdsCollector;
 import org.bazar.chat.app.impl.service.message.ReplyMessageCollector;
 import org.bazar.chat.app.impl.service.user.UserLoader;
 import org.bazar.chat.domain.chat.Chat;
@@ -44,6 +45,7 @@ public class CreateMessageUseCase implements CreateMessageInbound {
     private final ReplyMessageCollector replyMessageCollector;
     private final MessageEventsService messageEventsService;
     private final MessageAllowedActionsResolver messageAllowedActionsResolver;
+    private final MessageUserIdsCollector messageUserIdsCollector;
     private final SpaceService spaceService;
     private final ChatEncryptionService chatEncryptionService;
 
@@ -54,7 +56,8 @@ public class CreateMessageUseCase implements CreateMessageInbound {
         UUID userId = authenticationService.getAuthenticatedUserId();
         Message message = messageMapper.toMessage(dto, getReplyMessageIfExists(dto.chatId(), dto.replyMessageId()), chat, userId);
         encryptMessage(message, dto.content());
-        Map<UUID, UserDto> usersMap = userLoader.loadUsersForMessages(List.of(message));
+        List<UUID> userIds = messageUserIdsCollector.getUserIdsOf(message);
+        Map<UUID, UserDto> usersMap = userLoader.loadUsers(userIds);
         UserDto user = usersMap.get(message.getUserId());
         AuthorStatus authorStatus = AuthorStatus.from(user);
         ReplyMessageDto reply = replyMessageCollector.getReplyMessageDto(message, usersMap, chatEncryptionService.getDek(chat));

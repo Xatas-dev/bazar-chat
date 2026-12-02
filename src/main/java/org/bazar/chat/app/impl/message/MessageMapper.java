@@ -23,20 +23,18 @@ import java.util.UUID;
 @Mapper
 public interface MessageMapper {
     @Mapping(target = "chatId", source = "message.chat.id")
-    @Mapping(target = "author", expression = "java(toAuthorDto(userDto, status, message))")
+    @Mapping(target = "author", expression = "java(toAuthorDto(userDto))")
     @Mapping(target = "id", source = "message.id")
     @Mapping(target = "content", source = "content")
     GetMessageDto toGetMessageDto(Message message, String content, List<AllowedActions> allowedActions,
                                   UserDto userDto, AuthorStatus status, ReplyMessageDto reply,
                                   List<MessageReactionDto> reactions);
 
-    @Mapping(target = "author", expression = "java(toAuthorDto(userDto, status, message))")
+    @Mapping(target = "author", expression = "java(toAuthorDto(userDto))")
     ReplyMessageDto toReplyMessageDto(Message message, UserDto userDto, AuthorStatus status, String contentPreview);
 
-    @Mapping(target = "userId", source = "message.userId")
-    AuthorDto toAuthorDto(UserDto userDto, AuthorStatus status, Message message);
-
-    AuthorDto toAuthorDto(UserDto userDto, AuthorStatus status, UUID userId);
+    @Mapping(target = "status", expression = "java(AuthorStatus.from(userDto))")
+    AuthorDto toAuthorDto(UserDto userDto);
 
     @Mapping(target = "id", ignore = true)
     @Mapping(target = "createdAt", ignore = true)
@@ -48,7 +46,7 @@ public interface MessageMapper {
     Message toMessage(CreateMessageDto dto, Message replyMessage, Chat chat, UUID userId);
 
     @Mapping(target = "chatId", source = "message.chat.id")
-    @Mapping(target = "author", expression = "java(toAuthorDto(userDto, status, message))")
+    @Mapping(target = "author", expression = "java(toAuthorDto(userDto))")
     @Mapping(target = "id", source = "message.id")
     @Mapping(target = "spaceId", source = "message.chat.spaceId")
     @Mapping(target = "content", source = "content")

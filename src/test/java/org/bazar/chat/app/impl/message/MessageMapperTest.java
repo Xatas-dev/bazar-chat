@@ -20,7 +20,6 @@ import static org.bazar.chat.TestDataTransformUtil.readObjectFromFile;
 import static org.bazar.chat.app.api.message.dto.AllowedActions.DELETE;
 import static org.bazar.chat.app.api.message.dto.AllowedActions.EDIT;
 import static org.bazar.chat.app.api.message.dto.AuthorStatus.EXIST;
-import static org.bazar.chat.app.api.message.dto.AuthorStatus.UNKNOWN;
 
 public class MessageMapperTest extends AbstractTest {
     private static final String CONTENT = "content";
@@ -60,22 +59,12 @@ public class MessageMapperTest extends AbstractTest {
     }
 
     @Test
-    void toAuthorDto_withMessage() {
-        Message message = readObjectFromFile("/MessageMapperTest/Message.json", Message.class);
+    void toAuthorDto() {
         UserDto userDto = readObjectFromFile("/MessageMapperTest/UserDto.json", UserDto.class);
 
-        AuthorDto result = messageMapper.toAuthorDto(userDto, UNKNOWN, message);
+        AuthorDto result = messageMapper.toAuthorDto(userDto);
 
-        assertEqualsToFile(result, "/MessageMapperTest/AuthorDto_expected_withMessage.json");
-    }
-
-    @Test
-    void toAuthorDto_withUserId() {
-        UserDto userDto = readObjectFromFile("/MessageMapperTest/UserDto.json", UserDto.class);
-
-        AuthorDto result = messageMapper.toAuthorDto(userDto, UNKNOWN, UUID.fromString("2d6b010f-d917-4e6a-bb21-9a656d4be9f2"));
-
-        assertEqualsToFile(result, "/MessageMapperTest/AuthorDto_expected_withUserId.json");
+        assertEqualsToFile(result, "/MessageMapperTest/AuthorDto_expected.json");
     }
 
     @Test
