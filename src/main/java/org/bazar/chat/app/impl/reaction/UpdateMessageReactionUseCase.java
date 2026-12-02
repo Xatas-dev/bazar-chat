@@ -3,10 +3,10 @@ package org.bazar.chat.app.impl.reaction;
 import jakarta.transaction.Transactional;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.bazar.chat.app.api.auth.AuthenticationService;
 import org.bazar.chat.app.api.message.MessageEventsService;
 import org.bazar.chat.app.api.message.MessageRepository;
 import org.bazar.chat.app.api.message.dto.AuthorDto;
-import org.bazar.chat.app.api.message.dto.AuthorStatus;
 import org.bazar.chat.app.api.message.dto.event.ReactionChangedEvent;
 import org.bazar.chat.app.api.persona.model.UserDto;
 import org.bazar.chat.app.api.reaction.MessageReactionRepository;
@@ -15,7 +15,6 @@ import org.bazar.chat.app.api.reaction.UpdateMessageReactionInbound;
 import org.bazar.chat.app.api.reaction.dto.UpdatedReactionDto;
 import org.bazar.chat.app.api.reaction.dto.UpdatedReactionsDto;
 import org.bazar.chat.app.impl.message.MessageMapper;
-import org.bazar.chat.app.api.auth.AuthenticationService;
 import org.bazar.chat.app.impl.service.user.UserLoader;
 import org.bazar.chat.domain.reaction.MessageReaction;
 import org.springframework.stereotype.Component;
@@ -121,6 +120,6 @@ public class UpdateMessageReactionUseCase implements UpdateMessageReactionInboun
 
     private AuthorDto getAuthor(UUID userId) {
         UserDto user = userLoader.getUserById(userId).orElse(null);
-        return messageMapper.toAuthorDto(user, AuthorStatus.from(user), userId);
+        return messageMapper.toAuthorDto(user);
     }
 }
