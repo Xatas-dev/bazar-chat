@@ -104,73 +104,130 @@ jobs:
           if-no-files-found: warn
           retention-days: 30
 
+
   docker-build-and-publish:
     needs:
       - pre_job
       - analyze
       - trivy-sca
+
     runs-on: ubuntu-latest
+
     outputs:
       app-version: ${{ steps.get_version.outputs.APP_VERSION }}
+
     if: |
-      ${{ needs.pre_job.outputs.should_skip != 'true' && (
-      github.event_name == 'push' ||
-      github.event_name == 'pull_request' ||
-      github.event_name == 'workflow_dispatch') }}
-    
+      ${{
+        needs.pre_job.outputs.should_skip != 'true' &&
+        (
+          github.event_name == 'push' ||
+          github.event_name == 'pull_request' ||
+          github.event_name == 'workflow_dispatch'
+        )
+      }}
+
     steps:
-      - uses: actions/checkout@v4
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
       - name: Extract Version
         id: get_version
         run: |
           VERSION=$(grep "^version\s*=" build.gradle.kts | sed -E 's/.*version\s*=\s*"([^"]+)".*/\1/')
           echo "Detected version: $VERSION"
-          echo "APP_VERSION=$VERSION" >> $GITHUB_ENV
-          echo "APP_VERSION=$VERSION" >> $GITHUB_OUTPUT
+          echo "APP_VERSION=$VERSION" >> "$GITHUB_ENV"
+          echo "APP_VERSION=$VERSION" >> "$GITHUB_OUTPUT"
+
       - name: Determine image tags and push flag
         id: docker_pre_job
+        env:
+          REF_NAME: ${{ github.ref_name }}
+          EVENT_NAME: ${{ github.event_name }}
         run: |
+          IMAGE_TAG="${IMAGE_NAME}:scan-${GITHUB_SHA}"
           PUSH_DOCKER_IMAGE="false"
-          TAGS=""
+          PUBLISH_TAGS=""
 
-          if [[ "${{ github.event_name }}" == "push" ]] || [[ "${{ github.event_name }}" == "workflow_dispatch" ]]; then
-            if [[ "${{ github.ref_name }}" == "master" ]]; then
-              TAGS="${{ env.IMAGE_NAME }}:${{ env.APP_VERSION }},${{ env.IMAGE_NAME }}:latest"
+          if [[ "$EVENT_NAME" == "push" ]] || [[ "$EVENT_NAME" == "workflow_dispatch" ]]; then
+            if [[ "$REF_NAME" == "master" ]]; then
+              PUBLISH_TAGS="${IMAGE_NAME}:${APP_VERSION} ${IMAGE_NAME}:latest"
               PUSH_DOCKER_IMAGE="true"
-            elif [[ "${{ github.ref_name }}" == "dev" ]]; then
-              TAGS="${{ env.IMAGE_NAME }}:latest-SNAPSHOT,${{ env.IMAGE_NAME }}:${{ env.APP_VERSION }}-SNAPSHOT "
+
+            elif [[ "$REF_NAME" == "dev" ]]; then
+              PUBLISH_TAGS="${IMAGE_NAME}:latest-SNAPSHOT ${IMAGE_NAME}:${APP_VERSION}-SNAPSHOT"
               PUSH_DOCKER_IMAGE="true"
             fi
           fi
-          
-          echo "PUSH_DOCKER_IMAGE=$PUSH_DOCKER_IMAGE" >> $GITHUB_OUTPUT
-          echo "TAGS=$TAGS" >> $GITHUB_OUTPUT
+
+          {
+            echo "IMAGE_TAG=$IMAGE_TAG"
+            echo "PUSH_DOCKER_IMAGE=$PUSH_DOCKER_IMAGE"
+            echo "PUBLISH_TAGS=$PUBLISH_TAGS"
+            echo "TAGS<<EOF"
+            printf '%s\n' "$IMAGE_TAG"
+            for tag in $PUBLISH_TAGS; do
+              printf '%s\n' "$tag"
+            done
+            echo "EOF"
+          } >> "$GITHUB_OUTPUT"
+
+          echo "Local image tag: $IMAGE_TAG"
           echo "Push: $PUSH_DOCKER_IMAGE"
-          echo "Tags: $TAGS"
+          echo "Publish tags: $PUBLISH_TAGS"
 
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@v3
-      
-      - name: Login to Docker Hub
-        if: steps.docker_pre_job.outputs.PUSH_DOCKER_IMAGE == 'true'
-        uses: docker/login-action@v3
-        with:
-          username: ${{ secrets.DOCKERHUB_USERNAME }}
-          password: ${{ secrets.DOCKERHUB_TOKEN }}
-      
+
       - name: Build Docker image
         uses: docker/build-push-action@v5
         with:
           context: .
           file: ./Dockerfile
-          push: ${{ steps.docker_pre_job.outputs.PUSH_DOCKER_IMAGE == 'true' }}
-          load: ${{ steps.docker_pre_job.outputs.PUSH_DOCKER_IMAGE != 'true' }}
+          push: false
+          load: true
           tags: ${{ steps.docker_pre_job.outputs.TAGS }}
           cache-from: type=gha
           cache-to: type=gha,mode=max
           build-args: |
             GITHUB_TOKEN=${{ secrets.GITHUB_TOKEN }}
             GITHUB_ACTOR=${{ github.actor }}
+
+      - name: Run Trivy Container scan
+        uses: aquasecurity/trivy-action@v0.36.0
+        with:
+          scan-type: image
+          image-ref: ${{ steps.docker_pre_job.outputs.IMAGE_TAG }}
+          scanners: vuln
+          format: json
+          output: trivy-container.json
+          exit-code: '1'
+
+      - name: Upload Trivy Container report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: trivy-container-report
+          path: trivy-container.json
+          if-no-files-found: warn
+          retention-days: 30
+
+      - name: Login to Docker Hub
+        if: steps.docker_pre_job.outputs.PUSH_DOCKER_IMAGE == 'true'
+        uses: docker/login-action@v3
+        with:
+          username: ${{ secrets.DOCKERHUB_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
+
+      - name: Push Docker image
+        if: steps.docker_pre_job.outputs.PUSH_DOCKER_IMAGE == 'true'
+        env:
+          PUBLISH_TAGS: ${{ steps.docker_pre_job.outputs.PUBLISH_TAGS }}
+        run: |
+          for tag in $PUBLISH_TAGS; do
+            echo "Pushing $tag"
+            docker push "$tag"
+          done
+
   create-tag:
     needs: docker-build-and-publish
     runs-on: ubuntu-latest
