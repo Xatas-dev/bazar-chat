@@ -19,6 +19,10 @@ java {
     }
 }
 
+dependencyLocking {
+    lockAllConfigurations()
+}
+
 jacoco {
     toolVersion = "0.8.10"
 }

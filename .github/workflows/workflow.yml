@@ -69,10 +69,46 @@ jobs:
         env:
           GITHUB_ACTOR: ${{ github.actor }}
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+  trivy-sca:
+    name: Trivy SCA
+    needs:
+      - pre_job
+      - analyze
+    if: needs.pre_job.outputs.should_skip != 'true'
+    runs-on: ubuntu-latest
+
+    permissions:
+      contents: read
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Run Trivy SCA scan
+        uses: aquasecurity/trivy-action@v0.36.0
+        with:
+          scan-type: fs
+          scan-ref: .
+          scanners: vuln
+          format: json
+          output: trivy-sca.json
+          exit-code: '0'
+
+      - name: Upload Trivy SCA report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: trivy-sca-report
+          path: trivy-sca.json
+          if-no-files-found: warn
+          retention-days: 30
+
   docker-build-and-publish:
     needs:
       - pre_job
       - analyze
+      - trivy-sca
     runs-on: ubuntu-latest
     outputs:
       app-version: ${{ steps.get_version.outputs.APP_VERSION }}
