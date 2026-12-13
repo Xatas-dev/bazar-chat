@@ -1,3 +1,4 @@
+
 name: CI/CD Pipeline - Chat
 
 permissions:
@@ -14,7 +15,7 @@ on:
     branches:
       - dev
       - master
-  workflow_dispatch: 
+  workflow_dispatch:
 
 env:
   SERVICE_CONTEXT: ./
@@ -32,17 +33,19 @@ jobs:
           skip_after_successful_duplicate: 'true'
           do_not_skip: '["push", "pull_request", "workflow_dispatch", "schedule"]'
 
-  # CODE SCAN
+  # CODEQL
   analyze:
     name: Analyze (${{ matrix.language }})
     needs: pre_job
     if: needs.pre_job.outputs.should_skip != 'true'
     runs-on: ${{ (matrix.language == 'swift' && 'macos-latest') || 'ubuntu-latest' }}
+
     permissions:
       security-events: write
       packages: read
       actions: read
       contents: read
+
     strategy:
       fail-fast: false
       matrix:
@@ -51,6 +54,7 @@ jobs:
             build-mode: none
           - language: java-kotlin
             build-mode: autobuild
+
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -65,16 +69,15 @@ jobs:
       - name: Perform CodeQL Analysis
         uses: github/codeql-action/analyze@v4
         with:
-          category: "/language:${{matrix.language}}"
+          category: "/language:${{ matrix.language }}"
         env:
           GITHUB_ACTOR: ${{ github.actor }}
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
+  # TRIVY SCA
   trivy-sca:
     name: Trivy SCA
-    needs:
-      - pre_job
-      - analyze
+    needs: pre_job
     if: needs.pre_job.outputs.should_skip != 'true'
     runs-on: ubuntu-latest
 
@@ -85,7 +88,15 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
+      - name: Check Gradle lockfile
+        run: |
+          if [ ! -f gradle.lockfile ]; then
+            echo "::error::gradle.lockfile not found. Generate it locally and commit it."
+            exit 1
+          fi
+
       - name: Run Trivy SCA scan
+        id: trivy_sca_scan
         uses: aquasecurity/trivy-action@v0.36.0
         with:
           scan-type: fs
@@ -95,16 +106,53 @@ jobs:
           output: trivy-sca.json
           exit-code: '0'
 
-      - name: Upload Trivy SCA report
+      - name: Generate SCA reports
+        if: always() && steps.trivy_sca_scan.outcome == 'success'
+        run: |
+          python3 scripts/trivy-report.py trivy-sca.json trivy-sca-report
+
+      - name: Enforce SCA quality gate
+        if: steps.trivy_sca_scan.outcome == 'success'
+        run: |
+          python3 - <<'PY'
+          import json
+          import sys
+          from collections import Counter
+
+          with open("trivy-sca.json", encoding="utf-8") as file:
+              report = json.load(file)
+
+          counts = Counter()
+          for result in report.get("Results", []):
+              for vuln in result.get("Vulnerabilities") or []:
+                  counts[vuln.get("Severity", "UNKNOWN")] += 1
+
+          print("SCA vulnerability summary:")
+          for severity in ["CRITICAL", "HIGH", "MEDIUM", "LOW", "UNKNOWN"]:
+              print(f"{severity}: {counts[severity]}")
+
+          blocking = counts["CRITICAL"] + counts["HIGH"]
+
+          if blocking:
+              print(f"::error::SCA quality gate failed: {blocking} HIGH/CRITICAL vulnerabilities found.")
+              sys.exit(1)
+
+          print("SCA quality gate passed.")
+          PY
+
+      - name: Upload Trivy SCA reports
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: trivy-sca-report
-          path: trivy-sca.json
+          name: trivy-sca-reports
+          path: |
+            trivy-sca.json
+            trivy-sca-report.csv
+            trivy-sca-report.html
           if-no-files-found: warn
           retention-days: 30
 
-
+  # BUILD, CONTAINER SCAN AND PUBLISH
   docker-build-and-publish:
     needs:
       - pre_job
@@ -152,7 +200,6 @@ jobs:
             if [[ "$REF_NAME" == "master" ]]; then
               PUBLISH_TAGS="${IMAGE_NAME}:${APP_VERSION} ${IMAGE_NAME}:latest"
               PUSH_DOCKER_IMAGE="true"
-
             elif [[ "$REF_NAME" == "dev" ]]; then
               PUBLISH_TAGS="${IMAGE_NAME}:latest-SNAPSHOT ${IMAGE_NAME}:${APP_VERSION}-SNAPSHOT"
               PUSH_DOCKER_IMAGE="true"
@@ -193,6 +240,7 @@ jobs:
             GITHUB_ACTOR=${{ github.actor }}
 
       - name: Run Trivy Container scan
+        id: trivy_container_scan
         uses: aquasecurity/trivy-action@v0.36.0
         with:
           scan-type: image
@@ -200,14 +248,51 @@ jobs:
           scanners: vuln
           format: json
           output: trivy-container.json
-          exit-code: '1'
+          exit-code: '0'
 
-      - name: Upload Trivy Container report
+      - name: Generate Container reports
+        if: always() && steps.trivy_container_scan.outcome == 'success'
+        run: |
+          python3 scripts/trivy-report.py trivy-container.json trivy-container-report
+
+      - name: Enforce Container quality gate
+        if: steps.trivy_container_scan.outcome == 'success'
+        run: |
+          python3 - <<'PY'
+          import json
+          import sys
+          from collections import Counter
+
+          with open("trivy-container.json", encoding="utf-8") as file:
+              report = json.load(file)
+
+          counts = Counter()
+          for result in report.get("Results", []):
+              for vuln in result.get("Vulnerabilities") or []:
+                  counts[vuln.get("Severity", "UNKNOWN")] += 1
+
+          print("Container vulnerability summary:")
+          for severity in ["CRITICAL", "HIGH", "MEDIUM", "LOW", "UNKNOWN"]:
+              print(f"{severity}: {counts[severity]}")
+
+          blocking = counts["CRITICAL"] + counts["HIGH"]
+
+          if blocking:
+              print(f"::error::Container quality gate failed: {blocking} HIGH/CRITICAL vulnerabilities found.")
+              sys.exit(1)
+
+          print("Container quality gate passed.")
+          PY
+
+      - name: Upload Trivy Container reports
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: trivy-container-report
-          path: trivy-container.json
+          name: trivy-container-reports
+          path: |
+            trivy-container.json
+            trivy-container-report.csv
+            trivy-container-report.html
           if-no-files-found: warn
           retention-days: 30
 
@@ -231,22 +316,18 @@ jobs:
   create-tag:
     needs: docker-build-and-publish
     runs-on: ubuntu-latest
+
     steps:
       - uses: actions/checkout@v4
+
       - name: Create or Update Git Tag
         if: github.ref == 'refs/heads/master'
         run: |
           TAG_NAME="bchat-${{ needs.docker-build-and-publish.outputs.app-version }}"
 
-          # Configure git user (required for tagging)
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
 
           echo "Force updating tag $TAG_NAME to point to current commit..."
-
-          # -f: Force (overwrite if exists)
-          # -a: Annotated tag (stores history/message)
           git tag -fa "$TAG_NAME" -m "Auto-tag release $TAG_NAME"
-
-          # Push with --force to update the remote tag
           git push origin -f "$TAG_NAME"
