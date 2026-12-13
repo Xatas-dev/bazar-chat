@@ -142,7 +142,7 @@ dependencies {
 
     // Constraints for vulnerable transitive dependencies
     constraints {
-        implementation("org.asynchttpclient:async-http-client:2.16.1") {
+        implementation("org.asynchttpclient:async-http-client:3.0.14") {
             because("Fixes vulnerabilities in the version pulled by web-push")
         }
 
@@ -150,7 +150,7 @@ dependencies {
             because("Fixes vulnerabilities in the version pulled by web-push")
         }
 
-        implementation("org.lz4:lz4-java:1.8.1") {
+        implementation("at.yawk.lz4:lz4-java:1.11.4") {
             because("Fixes vulnerabilities in LZ4")
         }
 
