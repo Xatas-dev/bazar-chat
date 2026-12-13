@@ -152,8 +152,8 @@ jobs:
           if-no-files-found: warn
           retention-days: 30
 
-  # BUILD, CONTAINER SCAN AND PUBLISH
-  docker-build-and-publish:
+  build-image:
+    name: Build Docker image
     needs:
       - pre_job
       - analyze
@@ -163,6 +163,9 @@ jobs:
 
     outputs:
       app-version: ${{ steps.get_version.outputs.APP_VERSION }}
+      image-tag: ${{ steps.docker_pre_job.outputs.IMAGE_TAG }}
+      push-docker-image: ${{ steps.docker_pre_job.outputs.PUSH_DOCKER_IMAGE }}
+      publish-tags: ${{ steps.docker_pre_job.outputs.PUBLISH_TAGS }}
 
     if: |
       ${{
@@ -182,6 +185,7 @@ jobs:
         id: get_version
         run: |
           VERSION=$(grep "^version\s*=" build.gradle.kts | sed -E 's/.*version\s*=\s*"([^"]+)".*/\1/')
+
           echo "Detected version: $VERSION"
           echo "APP_VERSION=$VERSION" >> "$GITHUB_ENV"
           echo "APP_VERSION=$VERSION" >> "$GITHUB_OUTPUT"
@@ -210,12 +214,6 @@ jobs:
             echo "IMAGE_TAG=$IMAGE_TAG"
             echo "PUSH_DOCKER_IMAGE=$PUSH_DOCKER_IMAGE"
             echo "PUBLISH_TAGS=$PUBLISH_TAGS"
-            echo "TAGS<<EOF"
-            printf '%s\n' "$IMAGE_TAG"
-            for tag in $PUBLISH_TAGS; do
-              printf '%s\n' "$tag"
-            done
-            echo "EOF"
           } >> "$GITHUB_OUTPUT"
 
           echo "Local image tag: $IMAGE_TAG"
@@ -232,19 +230,49 @@ jobs:
           file: ./Dockerfile
           push: false
           load: true
-          tags: ${{ steps.docker_pre_job.outputs.TAGS }}
+          tags: ${{ steps.docker_pre_job.outputs.IMAGE_TAG }}
           cache-from: type=gha
           cache-to: type=gha,mode=max
           build-args: |
             GITHUB_TOKEN=${{ secrets.GITHUB_TOKEN }}
             GITHUB_ACTOR=${{ github.actor }}
 
+      - name: Save Docker image
+        env:
+          IMAGE_TAG: ${{ steps.docker_pre_job.outputs.IMAGE_TAG }}
+        run: |
+          docker save "$IMAGE_TAG" -o bazar-chat-image.tar
+
+      - name: Upload Docker image
+        uses: actions/upload-artifact@v4
+        with:
+          name: bazar-chat-image
+          path: bazar-chat-image.tar
+          retention-days: 1
+
+  trivy-container-scan:
+    name: Trivy Container Scan
+    needs:
+      - build-image
+
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Download Docker image
+        uses: actions/download-artifact@v4
+        with:
+          name: bazar-chat-image
+
+      - name: Load Docker image
+        run: |
+          docker load -i bazar-chat-image.tar
+
       - name: Run Trivy Container scan
         id: trivy_container_scan
         uses: aquasecurity/trivy-action@v0.36.0
         with:
           scan-type: image
-          image-ref: ${{ steps.docker_pre_job.outputs.IMAGE_TAG }}
+          image-ref: ${{ needs.build-image.outputs.image-tag }}
           scanners: vuln
           format: json
           output: trivy-container.json
@@ -267,11 +295,13 @@ jobs:
               report = json.load(file)
 
           counts = Counter()
+
           for result in report.get("Results", []):
               for vuln in result.get("Vulnerabilities") or []:
                   counts[vuln.get("Severity", "UNKNOWN")] += 1
 
           print("Container vulnerability summary:")
+
           for severity in ["CRITICAL", "HIGH", "MEDIUM", "LOW", "UNKNOWN"]:
               print(f"{severity}: {counts[severity]}")
 
@@ -296,25 +326,50 @@ jobs:
           if-no-files-found: warn
           retention-days: 30
 
+  publish-image:
+    name: Publish Docker image
+    needs:
+      - build-image
+      - trivy-container-scan
+
+    runs-on: ubuntu-latest
+
+    if: needs.build-image.outputs.push-docker-image == 'true'
+
+    steps:
+      - name: Download Docker image
+        uses: actions/download-artifact@v4
+        with:
+          name: bazar-chat-image
+
+      - name: Load Docker image
+        run: |
+          docker load -i bazar-chat-image.tar
+
       - name: Login to Docker Hub
-        if: steps.docker_pre_job.outputs.PUSH_DOCKER_IMAGE == 'true'
         uses: docker/login-action@v3
         with:
           username: ${{ secrets.DOCKERHUB_USERNAME }}
           password: ${{ secrets.DOCKERHUB_TOKEN }}
 
-      - name: Push Docker image
-        if: steps.docker_pre_job.outputs.PUSH_DOCKER_IMAGE == 'true'
+      - name: Tag and push Docker image
         env:
-          PUBLISH_TAGS: ${{ steps.docker_pre_job.outputs.PUBLISH_TAGS }}
+          IMAGE_TAG: ${{ needs.build-image.outputs.image-tag }}
+          PUBLISH_TAGS: ${{ needs.build-image.outputs.publish-tags }}
         run: |
           for tag in $PUBLISH_TAGS; do
+            echo "Tagging image as $tag"
+            docker tag "$IMAGE_TAG" "$tag"
+
             echo "Pushing $tag"
             docker push "$tag"
           done
 
   create-tag:
-    needs: docker-build-and-publish
+    needs:
+      - build-image
+      - publish-image
+
     runs-on: ubuntu-latest
 
     steps:
@@ -322,8 +377,10 @@ jobs:
 
       - name: Create or Update Git Tag
         if: github.ref == 'refs/heads/master'
+        env:
+          APP_VERSION: ${{ needs.build-image.outputs.app-version }}
         run: |
-          TAG_NAME="bchat-${{ needs.docker-build-and-publish.outputs.app-version }}"
+          TAG_NAME="bchat-${APP_VERSION}"
 
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
