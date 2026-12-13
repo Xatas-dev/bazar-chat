@@ -152,6 +152,7 @@ jobs:
           if-no-files-found: warn
           retention-days: 30
 
+  # BUILD DOCKER IMAGE
   build-image:
     name: Build Docker image
     needs:
@@ -162,20 +163,18 @@ jobs:
     runs-on: ubuntu-latest
 
     outputs:
-      app-version: ${{ steps.get_version.outputs.APP_VERSION }}
-      image-tag: ${{ steps.docker_pre_job.outputs.IMAGE_TAG }}
-      push-docker-image: ${{ steps.docker_pre_job.outputs.PUSH_DOCKER_IMAGE }}
-      publish-tags: ${{ steps.docker_pre_job.outputs.PUBLISH_TAGS }}
+      app_version: ${{ steps.get_version.outputs.APP_VERSION }}
+      image_tag: ${{ steps.docker_pre_job.outputs.IMAGE_TAG }}
+      push_docker_image: ${{ steps.docker_pre_job.outputs.PUSH_DOCKER_IMAGE }}
+      publish_tags: ${{ steps.docker_pre_job.outputs.PUBLISH_TAGS }}
 
     if: |
-      ${{
-        needs.pre_job.outputs.should_skip != 'true' &&
-        (
-          github.event_name == 'push' ||
-          github.event_name == 'pull_request' ||
-          github.event_name == 'workflow_dispatch'
-        )
-      }}
+      needs.pre_job.outputs.should_skip != 'true' &&
+      (
+        github.event_name == 'push' ||
+        github.event_name == 'pull_request' ||
+        github.event_name == 'workflow_dispatch'
+      )
 
     steps:
       - name: Checkout repository
@@ -185,6 +184,11 @@ jobs:
         id: get_version
         run: |
           VERSION=$(grep "^version\s*=" build.gradle.kts | sed -E 's/.*version\s*=\s*"([^"]+)".*/\1/')
+
+          if [ -z "$VERSION" ]; then
+            echo "::error::Could not extract application version from build.gradle.kts"
+            exit 1
+          fi
 
           echo "Detected version: $VERSION"
           echo "APP_VERSION=$VERSION" >> "$GITHUB_ENV"
@@ -200,7 +204,7 @@ jobs:
           PUSH_DOCKER_IMAGE="false"
           PUBLISH_TAGS=""
 
-          if [[ "$EVENT_NAME" == "push" ]] || [[ "$EVENT_NAME" == "workflow_dispatch" ]]; then
+          if [[ "$EVENT_NAME" == "push" || "$EVENT_NAME" == "workflow_dispatch" ]]; then
             if [[ "$REF_NAME" == "master" ]]; then
               PUBLISH_TAGS="${IMAGE_NAME}:${APP_VERSION} ${IMAGE_NAME}:latest"
               PUSH_DOCKER_IMAGE="true"
@@ -216,7 +220,7 @@ jobs:
             echo "PUBLISH_TAGS=$PUBLISH_TAGS"
           } >> "$GITHUB_OUTPUT"
 
-          echo "Local image tag: $IMAGE_TAG"
+          echo "Generated image tag: $IMAGE_TAG"
           echo "Push: $PUSH_DOCKER_IMAGE"
           echo "Publish tags: $PUBLISH_TAGS"
 
@@ -241,6 +245,12 @@ jobs:
         env:
           IMAGE_TAG: ${{ steps.docker_pre_job.outputs.IMAGE_TAG }}
         run: |
+          if [ -z "$IMAGE_TAG" ]; then
+            echo "::error::Image tag was not generated"
+            exit 1
+          fi
+
+          docker image inspect "$IMAGE_TAG"
           docker save "$IMAGE_TAG" -o bazar-chat-image.tar
 
       - name: Upload Docker image
@@ -250,6 +260,7 @@ jobs:
           path: bazar-chat-image.tar
           retention-days: 1
 
+  # TRIVY CONTAINER SCAN
   trivy-container-scan:
     name: Trivy Container Scan
     needs:
@@ -258,6 +269,9 @@ jobs:
     runs-on: ubuntu-latest
 
     steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
       - name: Download Docker image
         uses: actions/download-artifact@v4
         with:
@@ -269,7 +283,7 @@ jobs:
 
       - name: Check Docker image
         env:
-          IMAGE_TAG: ${{ needs.build-image.outputs.image-tag }}
+          IMAGE_TAG: ${{ needs.build-image.outputs.image_tag }}
         run: |
           echo "Image tag: '$IMAGE_TAG'"
 
@@ -283,11 +297,9 @@ jobs:
       - name: Run Trivy Container scan
         id: trivy_container_scan
         uses: aquasecurity/trivy-action@v0.36.0
-        env:
-          TRIVY_IMAGE: ${{ needs.build-image.outputs.image-tag }}
         with:
           scan-type: image
-          image-ref: ${{ env.TRIVY_IMAGE }}
+          image-ref: ${{ needs.build-image.outputs.image_tag }}
           scanners: vuln
           format: json
           output: trivy-container.json
@@ -341,6 +353,7 @@ jobs:
           if-no-files-found: warn
           retention-days: 30
 
+  # PUBLISH DOCKER IMAGE
   publish-image:
     name: Publish Docker image
     needs:
@@ -349,7 +362,7 @@ jobs:
 
     runs-on: ubuntu-latest
 
-    if: needs.build-image.outputs.push-docker-image == 'true'
+    if: needs.build-image.outputs.push_docker_image == 'true'
 
     steps:
       - name: Download Docker image
@@ -369,8 +382,8 @@ jobs:
 
       - name: Tag and push Docker image
         env:
-          IMAGE_TAG: ${{ needs.build-image.outputs.image-tag }}
-          PUBLISH_TAGS: ${{ needs.build-image.outputs.publish-tags }}
+          IMAGE_TAG: ${{ needs.build-image.outputs.image_tag }}
+          PUBLISH_TAGS: ${{ needs.build-image.outputs.publish_tags }}
         run: |
           for tag in $PUBLISH_TAGS; do
             echo "Tagging image as $tag"
@@ -380,7 +393,9 @@ jobs:
             docker push "$tag"
           done
 
+  # CREATE GIT TAG
   create-tag:
+    name: Create Git tag
     needs:
       - build-image
       - publish-image
@@ -393,7 +408,7 @@ jobs:
       - name: Create or Update Git Tag
         if: github.ref == 'refs/heads/master'
         env:
-          APP_VERSION: ${{ needs.build-image.outputs.app-version }}
+          APP_VERSION: ${{ needs.build-image.outputs.app_version }}
         run: |
           TAG_NAME="bchat-${APP_VERSION}"
 
