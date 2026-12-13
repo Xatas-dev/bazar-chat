@@ -164,9 +164,7 @@ jobs:
 
     outputs:
       app_version: ${{ steps.get_version.outputs.APP_VERSION }}
-      image_tag: ${{ steps.docker_pre_job.outputs.IMAGE_TAG }}
       push_docker_image: ${{ steps.docker_pre_job.outputs.PUSH_DOCKER_IMAGE }}
-      publish_tags: ${{ steps.docker_pre_job.outputs.PUBLISH_TAGS }}
 
     if: |
       needs.pre_job.outputs.should_skip != 'true' &&
@@ -283,15 +281,15 @@ jobs:
 
       - name: Check Docker image
         env:
-          IMAGE_TAG: ${{ needs.build-image.outputs.image_tag }}
+          IMAGE_TAG: ${{ secrets.DOCKERHUB_USERNAME }}/bazar-chat:scan-${{ github.sha }}
         run: |
           echo "Image tag: '$IMAGE_TAG'"
-
+          
           if [ -z "$IMAGE_TAG" ]; then
             echo "::error::Image tag is empty"
             exit 1
           fi
-
+          
           docker image inspect "$IMAGE_TAG"
 
       - name: Run Trivy Container scan
@@ -299,7 +297,7 @@ jobs:
         uses: aquasecurity/trivy-action@v0.36.0
         with:
           scan-type: image
-          image-ref: ${{ needs.build-image.outputs.image_tag }}
+          image-ref: ${{ secrets.DOCKERHUB_USERNAME }}/bazar-chat:scan-${{ github.sha }}
           scanners: vuln
           format: json
           output: trivy-container.json
@@ -382,10 +380,25 @@ jobs:
 
       - name: Tag and push Docker image
         env:
-          IMAGE_TAG: ${{ needs.build-image.outputs.image_tag }}
-          PUBLISH_TAGS: ${{ needs.build-image.outputs.publish_tags }}
+          IMAGE_TAG: ${{ secrets.DOCKERHUB_USERNAME }}/bazar-chat:scan-${{ github.sha }}
+          APP_VERSION: ${{ needs.build-image.outputs.app_version }}
         run: |
-          for tag in $PUBLISH_TAGS; do
+          if [[ "$GITHUB_REF_NAME" == "master" ]]; then
+            PUBLISH_TAGS=(
+              "${IMAGE_NAME}:${APP_VERSION}"
+              "${IMAGE_NAME}:latest"
+            )
+          elif [[ "$GITHUB_REF_NAME" == "dev" ]]; then
+            PUBLISH_TAGS=(
+              "${IMAGE_NAME}:latest-SNAPSHOT"
+              "${IMAGE_NAME}:${APP_VERSION}-SNAPSHOT"
+            )
+          else
+            echo "::error::Unsupported branch for publishing: $GITHUB_REF_NAME"
+            exit 1
+          fi
+          
+          for tag in "${PUBLISH_TAGS[@]}"; do
             echo "Tagging image as $tag"
             docker tag "$IMAGE_TAG" "$tag"
 
