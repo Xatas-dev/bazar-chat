@@ -267,12 +267,27 @@ jobs:
         run: |
           docker load -i bazar-chat-image.tar
 
+      - name: Check Docker image
+        env:
+          IMAGE_TAG: ${{ needs.build-image.outputs.image-tag }}
+        run: |
+          echo "Image tag: '$IMAGE_TAG'"
+
+          if [ -z "$IMAGE_TAG" ]; then
+            echo "::error::Image tag is empty"
+            exit 1
+          fi
+
+          docker image inspect "$IMAGE_TAG"
+
       - name: Run Trivy Container scan
         id: trivy_container_scan
         uses: aquasecurity/trivy-action@v0.36.0
+        env:
+          TRIVY_IMAGE: ${{ needs.build-image.outputs.image-tag }}
         with:
           scan-type: image
-          image-ref: ${{ needs.build-image.outputs.image-tag }}
+          image-ref: ${{ env.TRIVY_IMAGE }}
           scanners: vuln
           format: json
           output: trivy-container.json
