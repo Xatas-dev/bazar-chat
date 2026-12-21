@@ -21,11 +21,12 @@ WORKDIR /app/build/libs
 RUN java -Djarmode=tools -jar application.jar extract \
     --layers \
     --destination extracted
-
 # ==========================================
 # Stage 2: Runtime
 # ==========================================
 FROM eclipse-temurin:21-jre-alpine
+
+RUN apk upgrade --no-cache
 
 WORKDIR /application
 
