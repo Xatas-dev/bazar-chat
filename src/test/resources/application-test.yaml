@@ -42,6 +42,7 @@ settings:
     subject: mailto:bazar@bazar.mail.ru
   feature-toggle:
     encryption-migration-enabled: false
+    legacy-web-push-enabled: true
   encryption:
     chat:
       current-version: v1
@@ -49,3 +50,14 @@ settings:
         v1: 97n1jsBS7bkaFkAYg6T/uSw2lNMn1cvBk0ZDJIQs1hs=
     message:
       current-version: 1
+
+namastack:
+  outbox:
+    polling:
+      fixed:
+        # В большинстве тестов Kafka нет: частый опрос включается только в тестах с EmbeddedKafka
+        interval: 1h
+
+kafka:
+  chat-events:
+    topic: bazar.chat.events

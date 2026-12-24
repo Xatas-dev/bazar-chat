@@ -10,6 +10,7 @@ import org.bazar.chat.app.impl.service.encryption.ChatEncryptionService;
 import org.bazar.chat.fw.BazarChatApplication;
 import org.bazar.chat.it.testutil.TestDataHelper;
 import org.bazar.chat.it.testutil.WireMockTestHelper;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -57,6 +58,15 @@ public abstract class AbstractIntegrationTest extends AbstractTest {
         testDataHelper.clearTables();
         wireMockTestHelper.stopWireMockServers();
         cacheManager.resetCaches();
+    }
+
+    /**
+     * Порты WireMock фиксированные, а Spring кеширует несколько контекстов: без остановки
+     * сервер из одного контекста занимает порт для следующего
+     */
+    @AfterEach
+    void stopWireMock() {
+        wireMockTestHelper.stopWireMockServers();
     }
 
     static PostgreSQLContainer<?> postgreSQLContainer = new PostgreSQLContainer<>("postgres:16.0")

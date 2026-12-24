@@ -20,6 +20,9 @@ import static org.bazar.chat.TestDataTransformUtil.readObjectFromFile;
 import static org.bazar.chat.app.api.message.dto.AllowedActions.DELETE;
 import static org.bazar.chat.app.api.message.dto.AllowedActions.EDIT;
 import static org.bazar.chat.app.api.message.dto.AuthorStatus.EXIST;
+import static org.bazar.chat.app.api.message.dto.AuthorStatus.UNKNOWN;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
 
 public class MessageMapperTest extends AbstractTest {
     private static final String CONTENT = "content";
@@ -93,6 +96,17 @@ public class MessageMapperTest extends AbstractTest {
         );
 
         assertEqualsToFile(result, "/MessageMapperTest/MessageCreatedEvent_expected.json");
+    }
+
+    @Test
+    void toMessageCreatedEvent_unknownAuthor() {
+        Message message = readObjectFromFile("/MessageMapperTest/Message.json", Message.class);
+
+        MessageCreatedEvent result = messageMapper.toMessageCreatedEvent(
+                message, CONTENT, null, UNKNOWN, null, List.of(), Set.of());
+
+        assertEquals(message.getUserId(), result.authorId());
+        assertNull(result.author());
     }
 
     @Test
