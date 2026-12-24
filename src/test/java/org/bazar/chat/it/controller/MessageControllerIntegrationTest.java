@@ -4,9 +4,12 @@ import builder.V1CreateMessageRequestBuilder;
 import builder.V1DeleteMessageRequestBuilder;
 import builder.V1UpdateChatMessageRequestBuilder;
 import com.fasterxml.jackson.core.type.TypeReference;
+import com.fasterxml.jackson.databind.JsonNode;
+import org.bazar.chat.TestDataTransformUtil;
 import org.bazar.chat.adapter.inbound.rest.message.dto.V1DeleteMessageRequest;
 import org.bazar.chat.adapter.inbound.rest.message.dto.V1GetMessageReadersResponse;
 import org.bazar.chat.adapter.inbound.rest.message.dto.V1GetMessageResponse;
+import org.bazar.chat.adapter.outbound.outbox.dto.OutboxMessageEventDto;
 import org.bazar.chat.adapter.inbound.rest.message.dto.V1UpdateChatMessageRequest;
 import org.bazar.chat.app.api.message.dto.AllowedActions;
 import org.bazar.chat.domain.chat.Chat;
@@ -98,6 +101,54 @@ public class MessageControllerIntegrationTest extends AbstractControllerIntegrat
         assertNotNull(resultMessage.getEncryptedContent());
         assertEquals(12, resultMessage.getIv().length);
         assertNotNull(resultMessage.getEncryptionVersion());
+    }
+
+    @Test
+    @DisplayName("Создание сообщения пишет событие CREATED в outbox в той же транзакции")
+    void createMessage_writesMessageCreatedToOutbox() throws Exception {
+        Long chatId = testDataHelper.createRealChat().id();
+
+        restTestUtil.postPerform(
+                String.format(CREATE_MESSAGE_API_URL, DEFAULT_SPACE_ID, chatId),
+                Map.of(),
+                V1CreateMessageRequestBuilder.buildWith(CONTENT1),
+                TYPE_REFERENCE_VOID,
+                Map.of(),
+                status().isOk()
+        );
+
+        Message message = messageJpaRepository.findAll().getFirst();
+        List<Map<String, Object>> outboxRows = testDataHelper.findOutboxRows();
+        assertEquals(1, outboxRows.size());
+        Map<String, Object> row = outboxRows.getFirst();
+        assertEquals(OutboxMessageEventDto.Created.class.getName(), row.get("record_type"));
+        assertEquals(message.getId().toString(), row.get("record_key"));
+        assertEquals("NEW", row.get("status"));
+
+        JsonNode payload = TestDataTransformUtil.objectMapper.readTree((String) row.get("payload"));
+        assertEquals("CREATED", payload.get("type").asText());
+        assertEquals(DEFAULT_SPACE_ID.longValue(), payload.get("spaceId").asLong());
+        assertEquals(chatId.longValue(), payload.get("chatId").asLong());
+        assertEquals(message.getId().longValue(), payload.get("messageId").asLong());
+        assertEquals(TEST_USER_ID.toString(), payload.get("author").get("id").asText());
+        assertEquals("Jane Doe", payload.get("author").get("displayName").asText());
+        assertEquals(CONTENT1, payload.get("content").asText());
+        assertNotNull(payload.get("createdAt").asText());
+    }
+
+    @Test
+    @DisplayName("Неуспешное создание сообщения - событие в outbox не пишется")
+    void createMessage_chatNotFound_noOutboxRow() throws Exception {
+        restTestUtil.postPerform(
+                String.format(CREATE_MESSAGE_API_URL, DEFAULT_SPACE_ID, "1"),
+                Map.of(),
+                V1CreateMessageRequestBuilder.buildDefault(),
+                TYPE_REFERENCE_STRING,
+                Map.of(),
+                status().isNotFound()
+        );
+
+        assertTrue(testDataHelper.findOutboxRows().isEmpty());
     }
 
     @Test

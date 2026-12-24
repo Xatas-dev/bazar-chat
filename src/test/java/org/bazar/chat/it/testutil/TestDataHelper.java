@@ -16,9 +16,11 @@ import org.bazar.chat.adapter.outbound.persistence.reaction.MessageReactionJpaRe
 import org.bazar.chat.domain.chat.Chat;
 import org.bazar.chat.domain.message.Message;
 import org.bazar.chat.domain.reaction.Reaction;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Component;
 
 import java.util.Comparator;
+import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
@@ -39,6 +41,7 @@ public class TestDataHelper {
     private final MessageReactionJpaRepository messageReactionJpaRepository;
     private final MessageReadReceiptJpaRepository messageReadReceiptJpaRepository;
     private final RestTestUtil restTestUtil;
+    private final JdbcTemplate jdbcTemplate;
 
     public Chat createChatWith(Long spaceId) {
         return chatJpaRepository.save(ChatBuilder.buildWith(spaceId));
@@ -117,7 +120,13 @@ public class TestDataHelper {
         messageReadReceiptJpaRepository.save(MessageReadReceiptBuilder.buildWith(message, userId));
     }
 
+    public List<Map<String, Object>> findOutboxRows() {
+        return jdbcTemplate.queryForList(
+                "select record_type, record_key, status, failure_count, payload from outbox_record order by created_at, id");
+    }
+
     public void clearTables() {
+        jdbcTemplate.update("delete from outbox_record");
         messageReadReceiptJpaRepository.deleteAll();
         messageReactionJpaRepository.deleteAll();
         messageJpaRepository.deleteAll();
