@@ -17,6 +17,11 @@ spring:
       auto-offset-reset: earliest
       key-deserializer: org.apache.kafka.common.serialization.StringDeserializer
       value-deserializer: org.apache.kafka.common.serialization.StringDeserializer
+    producer:
+      properties:
+        max.block.ms: 5000
+        request.timeout.ms: 5000
+        delivery.timeout.ms: 10000
   threads:
     virtual:
       enabled: true
@@ -49,6 +54,33 @@ kafka:
   space-delete:
     topic: space.events.delete
     group-id: space-delete-group
+  chat-events:
+    topic: bazar.chat.message.events
+
+namastack:
+  outbox:
+    polling:
+      batch-size: ${SETTING_OUTBOX_BATCH_SIZE:100}
+      fixed:
+        interval: ${SETTING_OUTBOX_POLL_INTERVAL:1s}
+    processing:
+      delete-completed-records: true
+    retry:
+      policy: exponential
+      max-retries: ${SETTING_OUTBOX_MAX_RETRIES:3}
+      exponential:
+        initial-delay: 1s
+        multiplier: 2.0
+        max-delay: 5m
+    # Таблицы создаёт Liquibase
+    jdbc:
+      schema-initialization:
+        enabled: false
+    multicaster:
+      enabled: false
+    # Иначе библиотека меняет сериализаторы Kafka на JSON для всего приложения
+    kafka:
+      enable-json: false
 
 service:
   bazar-persona:
