@@ -8,6 +8,7 @@
   {
     "id": "550e8400-e29b-41d4-a716-446655440000",
     "username": "USERNAME2",
-    "displayName": "Jane Doe"
+    "displayName": "Jane Doe",
+    "avatarUrl": "https://storage.example.com/avatars/550e8400-e29b-41d4-a716-446655440000.jpg"
   }
 ]

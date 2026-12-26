@@ -2,9 +2,12 @@ package org.bazar.chat.adapter.inbound.rest.message;
 
 import org.bazar.chat.AbstractTest;
 import org.bazar.chat.adapter.inbound.rest.message.dto.V1CreateMessageRequest;
+import org.bazar.chat.adapter.inbound.rest.message.dto.V1GetMessageReadersResponse;
 import org.bazar.chat.adapter.inbound.rest.message.dto.V1GetMessageResponse;
 import org.bazar.chat.app.api.message.dto.CreateMessageDto;
 import org.bazar.chat.app.api.message.dto.GetMessageDto;
+import org.bazar.chat.app.api.message.dto.GetMessageReadersDto;
+import org.bazar.chat.app.api.message.dto.GetMessageReadersResultDto;
 import org.bazar.chat.app.api.message.dto.UpdateMessageDto;
 import org.junit.jupiter.api.Test;
 import org.mapstruct.factory.Mappers;
@@ -38,8 +41,28 @@ public class RestMessageMapperTest extends AbstractTest {
 
     @Test
     void toUpdateMessageDto() {
-        UpdateMessageDto result = restMessageMapper.toUpdateMessageDto(5L, 10L, "newContent");
+        UpdateMessageDto updateMessageDto = restMessageMapper.toUpdateMessageDto(5L, 10L, "newContent");
 
-        assertEqualsToFile(result, "/RestMessageMapperTest/UpdateMessageDto_expected.json");
+        assertEqualsToFile(updateMessageDto, "/RestMessageMapperTest/UpdateMessageDto_expected.json");
+    }
+
+    @Test
+    void toGetMessageReadersDto() {
+        GetMessageReadersDto getMessageReadersDto = restMessageMapper.toGetMessageReadersDto(10L, 5L);
+
+        assertEqualsToFile(getMessageReadersDto, "/RestMessageMapperTest/GetMessageReadersDto_expected.json");
+    }
+
+    @Test
+    void toV1GetMessageReadersResponse() {
+        GetMessageReadersResultDto getMessageReadersResultDto = readObjectFromFile(
+                "/RestMessageMapperTest/GetMessageReadersResultDto.json",
+                GetMessageReadersResultDto.class
+        );
+
+        V1GetMessageReadersResponse v1GetMessageReadersResponse =
+                restMessageMapper.toV1GetMessageReadersResponse(getMessageReadersResultDto);
+
+        assertEqualsToFile(v1GetMessageReadersResponse, "/RestMessageMapperTest/V1GetMessageReadersResponse_expected.json");
     }
 }

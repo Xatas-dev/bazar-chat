@@ -14,6 +14,7 @@ public abstract class AbstractControllerIntegrationTest extends AbstractIntegrat
     protected static final String GET_MESSAGES_BY_CHAT_ID = "/api/v1/spaces/%s/chats/%s/messages";
     protected static final String DELETE_MESSAGE_BY_IDS = "/api/v1/spaces/%s/chats/%s/messages";
     protected static final String UPDATE_MESSAGE_API_URL = "/api/v1/spaces/%s/chats/%s/messages/%s";
+    protected static final String GET_MESSAGE_READERS_API_URL = "/api/v1/spaces/%s/chats/%s/messages/%s/readers";
 
     protected static final String GET_REACTIONS_BY_MESSAGE_ID = "/api/v1/spaces/%s/chats/%s/messages/%s/reactions/users";
     protected static final String UPDATE_REACTION_API_URL = "/api/v1/spaces/%s/chats/%s/messages/%s/reactions/%s";

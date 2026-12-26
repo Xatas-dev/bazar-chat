@@ -38,7 +38,7 @@ class GetMessageReactionListUseCase implements GetMessageReactionListInbound {
         }
 
         List<MessageReaction> messageReactions = messageReactionRepository.findAllByMessageId(messageId);
-        Map<UUID, UserDto> usersMap = userLoader.loadUsersForReactions(messageReactions);
+        Map<UUID, UserDto> usersMap = userLoader.loadUsers(getUserIds(messageReactions));
         List<MessageReactionDto> reactions = mapMessageReactions(messageReactions, usersMap);
 
         return new MessageReactionListDto(reactions);
@@ -71,6 +71,13 @@ class GetMessageReactionListUseCase implements GetMessageReactionListInbound {
 
                     return new MessageReactionDto(entry.getKey(), users);
                 })
+                .toList();
+    }
+
+    private List<UUID> getUserIds(List<MessageReaction> messageReactions) {
+        return messageReactions.stream()
+                .map(MessageReaction::getUserId)
+                .distinct()
                 .toList();
     }
 }

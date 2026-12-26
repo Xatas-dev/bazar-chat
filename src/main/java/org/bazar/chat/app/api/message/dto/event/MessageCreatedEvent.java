@@ -16,6 +16,8 @@ import java.util.UUID;
  * @param chatId Идентификатор чата
  * @param content Текст сообщения
  * @param createdAt Дата и время создания сообщения
+ * @param authorId Идентификатор автора, есть всегда
+ * @param author Данные автора, null если автор не найден в bazar-persona
  * @param allowedActions Разрешения пользователя над сообщением
  * @param chatMembersUuids Пользователи, состоящие в чате, куда приходит сообщение
  * @param spaceId Идентификатор пространства
@@ -25,6 +27,7 @@ public record MessageCreatedEvent(
         Long chatId,
         String content,
         Instant createdAt,
+        UUID authorId,
         AuthorDto author,
         ReplyMessageDto reply,
         List<AllowedActions> allowedActions,

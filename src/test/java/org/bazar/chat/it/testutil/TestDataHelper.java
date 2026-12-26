@@ -3,6 +3,7 @@ package org.bazar.chat.it.testutil;
 import builder.ChatBuilder;
 import builder.MessageBuilder;
 import builder.MessageReactionBuilder;
+import builder.MessageReadReceiptBuilder;
 import builder.V1CreateMessageRequestBuilder;
 import com.fasterxml.jackson.core.type.TypeReference;
 import jakarta.transaction.Transactional;
@@ -10,13 +11,16 @@ import lombok.RequiredArgsConstructor;
 import org.bazar.chat.adapter.inbound.rest.chat.dto.V1CreateChatResponse;
 import org.bazar.chat.adapter.outbound.persistence.chat.ChatJpaRepository;
 import org.bazar.chat.adapter.outbound.persistence.message.MessageJpaRepository;
+import org.bazar.chat.adapter.outbound.persistence.messagereadreceipt.MessageReadReceiptJpaRepository;
 import org.bazar.chat.adapter.outbound.persistence.reaction.MessageReactionJpaRepository;
 import org.bazar.chat.domain.chat.Chat;
 import org.bazar.chat.domain.message.Message;
 import org.bazar.chat.domain.reaction.Reaction;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Component;
 
 import java.util.Comparator;
+import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
@@ -35,7 +39,9 @@ public class TestDataHelper {
     private final ChatJpaRepository chatJpaRepository;
     private final MessageJpaRepository messageJpaRepository;
     private final MessageReactionJpaRepository messageReactionJpaRepository;
+    private final MessageReadReceiptJpaRepository messageReadReceiptJpaRepository;
     private final RestTestUtil restTestUtil;
+    private final JdbcTemplate jdbcTemplate;
 
     public Chat createChatWith(Long spaceId) {
         return chatJpaRepository.save(ChatBuilder.buildWith(spaceId));
@@ -110,7 +116,18 @@ public class TestDataHelper {
         messageJpaRepository.findAll().stream().max(Comparator.comparing(Message::getCreatedAt)).orElseThrow();
     }
 
+    public void createMessageReadReceiptWith(Message message, UUID userId) {
+        messageReadReceiptJpaRepository.save(MessageReadReceiptBuilder.buildWith(message, userId));
+    }
+
+    public List<Map<String, Object>> findOutboxRows() {
+        return jdbcTemplate.queryForList(
+                "select record_type, record_key, status, failure_count, payload from outbox_record order by created_at, id");
+    }
+
     public void clearTables() {
+        jdbcTemplate.update("delete from outbox_record");
+        messageReadReceiptJpaRepository.deleteAll();
         messageReactionJpaRepository.deleteAll();
         messageJpaRepository.deleteAll();
         chatJpaRepository.deleteAll();
