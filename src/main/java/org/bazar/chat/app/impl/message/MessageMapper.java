@@ -49,6 +49,7 @@ public interface MessageMapper {
     @Mapping(target = "author", expression = "java(toAuthorDto(userDto))")
     @Mapping(target = "id", source = "message.id")
     @Mapping(target = "spaceId", source = "message.chat.spaceId")
+    @Mapping(target = "authorId", source = "message.userId")
     @Mapping(target = "content", source = "content")
     MessageCreatedEvent toMessageCreatedEvent(Message message, String content, UserDto userDto, AuthorStatus status, ReplyMessageDto reply, List<AllowedActions> allowedActions, Set<UUID> chatMembersUuids);
 
