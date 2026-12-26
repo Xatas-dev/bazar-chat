@@ -17,6 +17,7 @@ public interface OutboxMessageMapper {
 
     @Mapping(target = "id", source = "authorId")
     @Mapping(target = "displayName", source = "author.displayName")
+    @Mapping(target = "avatarUrl", source = "author.avatarUrl")
     OutboxMessageEventDto.Author mapToAuthor(MessageCreatedEvent event);
 
     /**
