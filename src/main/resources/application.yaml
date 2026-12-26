@@ -12,6 +12,14 @@ spring:
           issuer-uri: ${INTEGRATION_KEYCLOAK_EXTERNAL_URL}/realms/${INTEGRATION_KEYCLOAK_REALM}
   kafka:
     bootstrap-servers: ${INTEGRATION_KAFKA_BOOTSTRAP_SERVERS:http://localhost:1212}
+    security:
+      protocol: ${INTEGRATION_KAFKA_SECURITY_PROTOCOL:PLAINTEXT}
+    properties:
+      sasl.mechanism: ${INTEGRATION_KAFKA_SASL_MECHANISM:SCRAM-SHA-512}
+      sasl.jaas.config: >
+        org.apache.kafka.common.security.scram.ScramLoginModule required
+        username="${INTEGRATION_KAFKA_USERNAME:}"
+        password="${INTEGRATION_KAFKA_PASSWORD:}";
     consumer:
       group-id: group
       auto-offset-reset: earliest
