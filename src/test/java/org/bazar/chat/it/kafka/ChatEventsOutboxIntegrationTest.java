@@ -75,6 +75,8 @@ public class ChatEventsOutboxIntegrationTest extends AbstractKafkaIntegrationTes
         assertEquals(DEFAULT_SPACE_ID.longValue(), payload.get("spaceId").asLong());
         assertEquals(TEST_USER_ID.toString(), payload.get("author").get("id").asText());
         assertEquals("Jane Doe", payload.get("author").get("displayName").asText());
+        assertEquals("https://storage.example.com/avatars/550e8400-e29b-41d4-a716-446655440000.jpg",
+                payload.get("author").get("avatarUrl").asText());
         assertEquals("content", payload.get("content").asText());
 
         await()

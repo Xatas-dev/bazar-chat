@@ -36,7 +36,8 @@ public sealed interface OutboxMessageEventDto {
     /**
      * @param id          Идентификатор автора
      * @param displayName Отображаемое имя автора, null если автор не найден
+     * @param avatarUrl   URL аватарки автора, null если автор не найден или аватарки нет
      */
-    record Author(UUID id, String displayName) {
+    record Author(UUID id, String displayName, String avatarUrl) {
     }
 }
