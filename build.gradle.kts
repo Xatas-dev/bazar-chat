@@ -4,7 +4,7 @@ import org.gradle.kotlin.dsl.withType
 plugins {
     id("java")
     id("io.spring.dependency-management") version "1.1.7"
-    id("org.springframework.boot") version "4.0.10"
+    id("org.springframework.boot") version "4.2.1"
     id("io.freefair.lombok") version "9.2.0"
     jacoco
 }
@@ -63,8 +63,11 @@ repositories {
 
 dependencyManagement {
     imports {
-        // Spring Boot BOM подключается автоматически.
-        mavenBom("org.springframework.cloud:spring-cloud-dependencies:2025.1.5")
+        mavenBom("org.springframework.boot:spring-boot-dependencies:4.2.1") {
+            // Namastack Outbox собран с Kotlin 2.5, а BOM Spring Boot 4.2 понижает kotlin-stdlib
+            bomProperty("kotlin.version", "2.5.0")
+        }
+        mavenBom("org.springframework.cloud:spring-cloud-dependencies:2026.0.1")
     }
 }
 
@@ -92,7 +95,11 @@ dependencies {
     // Kafka
     implementation("org.springframework.boot:spring-boot-starter-kafka")
 
-    // Feign
+    // Transactional outbox
+    implementation("io.namastack:namastack-outbox-starter-jdbc:2.1.0")
+    implementation("io.namastack:namastack-outbox-kafka:2.1.0")
+
+    //Feign
     implementation("org.springframework.cloud:spring-cloud-starter-openfeign")
 
     // Cache
