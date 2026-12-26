@@ -30,6 +30,7 @@ import static org.mockito.Mockito.verify;
 
 class MessageOutboxListenerTest {
     private static final UUID AUTHOR_ID = UUID.fromString("0b9d8a4e-3c1f-4d2a-9e7b-1a2b3c4d5e6f");
+    private static final String AVATAR_URL = "https://storage.example.com/avatars/alice.jpg";
     private static final String TOPIC = "bazar.chat.events";
 
     private final Outbox outbox = mock(Outbox.class);
@@ -41,7 +42,7 @@ class MessageOutboxListenerTest {
     @Test
     @DisplayName("Событие CREATED пишется в outbox и отправляется в bazar.chat.events с ключом messageId")
     void handleCreated() {
-        Object payload = handleAndCapture(new AuthorDto(AUTHOR_ID, "Alice", null, AuthorStatus.EXIST));
+        Object payload = handleAndCapture(new AuthorDto(AUTHOR_ID, "Alice", AVATAR_URL, AuthorStatus.EXIST));
         OutboxRecordMetadata metadata = new OutboxRecordMetadata("30", "handler", Instant.now(), Map.of(), 0, "record-id", "default");
 
         assertTrue(routing.shouldExternalize(payload, metadata));
@@ -57,6 +58,7 @@ class MessageOutboxListenerTest {
         assertEquals(30L, json.get("messageId").asLong());
         assertEquals(AUTHOR_ID.toString(), json.get("author").get("id").asString());
         assertEquals("Alice", json.get("author").get("displayName").asString());
+        assertEquals(AVATAR_URL, json.get("author").get("avatarUrl").asString());
         assertEquals("Hello", json.get("content").asString());
         assertEquals("2026-12-21T10:15:30Z", json.get("createdAt").asString());
 
@@ -65,12 +67,13 @@ class MessageOutboxListenerTest {
     }
 
     @Test
-    @DisplayName("Неизвестный автор: id есть, displayName = null")
+    @DisplayName("Неизвестный автор: id есть, displayName и avatarUrl = null")
     void handleCreated_unknownAuthor() {
         JsonNode json = objectMapper.readTree(objectMapper.writeValueAsString(handleAndCapture(null)));
 
         assertEquals(AUTHOR_ID.toString(), json.get("author").get("id").asString());
         assertTrue(json.get("author").get("displayName").isNull());
+        assertTrue(json.get("author").get("avatarUrl").isNull());
     }
 
     private Object handleAndCapture(AuthorDto author) {
