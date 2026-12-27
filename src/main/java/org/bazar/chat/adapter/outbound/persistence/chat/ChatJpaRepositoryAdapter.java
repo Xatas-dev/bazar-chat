@@ -5,7 +5,6 @@ import org.bazar.chat.app.api.chat.ChatRepository;
 import org.bazar.chat.domain.chat.Chat;
 import org.springframework.stereotype.Component;
 
-import java.util.List;
 import java.util.Optional;
 
 /**
@@ -37,7 +36,7 @@ public class ChatJpaRepositoryAdapter implements ChatRepository {
     }
 
     @Override
-    public List<Chat> findChatsForMigration() {
-        return chatJpaRepository.findAllByEncryptedDekIsNull();
+    public Chat getReference(Long chatId) {
+        return chatJpaRepository.getReferenceById(chatId);
     }
 }

@@ -4,12 +4,19 @@ import com.fasterxml.jackson.core.type.TypeReference;
 import org.bazar.chat.adapter.inbound.rest.chat.dto.V1CreateChatResponse;
 import org.bazar.chat.adapter.inbound.rest.chat.dto.V1GetChatResponse;
 import org.bazar.chat.adapter.inbound.rest.chat.dto.V1ReactionListResponse;
+import org.bazar.chat.adapter.inbound.rest.chat.dto.V1UpdateChatReadStateRequest;
 import org.bazar.chat.domain.chat.Chat;
+import org.bazar.chat.domain.chat.ChatReadState;
+import org.bazar.chat.domain.message.Message;
+import org.bazar.chat.domain.message.MessageReadReceipt;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
+import java.util.List;
 import java.util.Map;
+import java.util.UUID;
 
+import static builder.JwtBuilder.TEST_USER_ID;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
@@ -87,5 +94,64 @@ public class ChatControllerIntegrationTest extends AbstractControllerIntegration
 
         assertNotNull(result);
         assertFalse(result.reactions().isEmpty());
+    }
+
+    @Test
+    @DisplayName("Успешное создание состояния прочтения")
+    void updateReadState_createNew() throws Exception {
+        Chat chat = testDataHelper.createChatWith(SPACE_ID);
+        Message message = testDataHelper.createMessageWith(chat, UUID.randomUUID());
+
+        restTestUtil.putPerform(
+                String.format(PUT_READ_STATE_API_URL, SPACE_ID, chat.getId()),
+                Map.of(),
+                new V1UpdateChatReadStateRequest(message.getId().toString()),
+                TYPE_REFERENCE_VOID,
+                Map.of(),
+                status().isOk()
+        );
+
+        List<ChatReadState> chatReadStates = chatReadStateJpaRepository.findAll();
+        assertEquals(1, chatReadStates.size());
+        ChatReadState chatReadState = chatReadStates.getFirst();
+        assertEquals(TEST_USER_ID, chatReadState.getUserId());
+        assertEquals(chat.getId(), chatReadState.getChat().getId());
+        assertEquals(message.getId(), chatReadState.getMessage().getId());
+        List<MessageReadReceipt> messageReadReceipts = messageReadReceiptJpaRepository.findAllByMessageId(message.getId());
+        assertEquals(1, messageReadReceipts.size());
+        MessageReadReceipt messageReadReceipt = messageReadReceipts.getFirst();
+        assertEquals(TEST_USER_ID, messageReadReceipt.getUserId());
+    }
+
+    @Test
+    @DisplayName("Успешное обновление существующего состояния прочтения")
+    void updateReadState_updateExisting() throws Exception {
+        Chat chat = testDataHelper.createChatWith(SPACE_ID);
+        Message readMessage = testDataHelper.createMessageWith(chat, UUID.randomUUID());
+        testDataHelper.createChatReadStateWith(readMessage, chat, TEST_USER_ID);
+        testDataHelper.createMessageWith(chat, UUID.randomUUID());
+        testDataHelper.createMessageWith(chat, UUID.randomUUID());
+        testDataHelper.createMessageWith(chat, UUID.randomUUID());
+        Message newMessage = testDataHelper.createMessageWith(chat, UUID.randomUUID());
+
+        restTestUtil.putPerform(
+                String.format(PUT_READ_STATE_API_URL, SPACE_ID, chat.getId()),
+                Map.of(),
+                new V1UpdateChatReadStateRequest(newMessage.getId().toString()),
+                TYPE_REFERENCE_VOID,
+                Map.of(),
+                status().isOk()
+        );
+
+        List<ChatReadState> chatReadStates = chatReadStateJpaRepository.findAll();
+        assertEquals(1, chatReadStates.size());
+        ChatReadState chatReadState = chatReadStates.getFirst();
+        assertEquals(TEST_USER_ID, chatReadState.getUserId());
+        assertEquals(chat.getId(), chatReadState.getChat().getId());
+        assertEquals(newMessage.getId(), chatReadState.getMessage().getId());
+        List<MessageReadReceipt> messageReadReceipts = messageReadReceiptJpaRepository.findAll();
+        assertEquals(4, messageReadReceipts.size());
+        MessageReadReceipt messageReadReceipt = messageReadReceipts.getLast();
+        assertEquals(TEST_USER_ID, messageReadReceipt.getUserId());
     }
 }

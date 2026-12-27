@@ -2,7 +2,6 @@ package org.bazar.chat.app.api.chat;
 
 import org.bazar.chat.domain.chat.Chat;
 
-import java.util.List;
 import java.util.Optional;
 
 /**
@@ -40,5 +39,11 @@ public interface ChatRepository {
      */
     void delete(Chat chat);
 
-    List<Chat> findChatsForMigration();
+    /**
+     * Получить прокси-объект только с полем id
+     *
+     * @param chatId Идентификатор чата
+     * @return Прокси-объект чата
+     */
+    Chat getReference(Long chatId);
 }
