@@ -3,7 +3,9 @@ package org.bazar.chat.it;
 import org.bazar.chat.AbstractTest;
 import org.bazar.authorization.sdk.BazarAuthorizationClient;
 import org.bazar.chat.adapter.outbound.persistence.chat.ChatJpaRepository;
+import org.bazar.chat.adapter.outbound.persistence.chatreadstate.ChatReadStateJpaRepository;
 import org.bazar.chat.adapter.outbound.persistence.message.MessageJpaRepository;
+import org.bazar.chat.adapter.outbound.persistence.messagereadreceipt.MessageReadReceiptJpaRepository;
 import org.bazar.chat.adapter.outbound.persistence.reaction.MessageReactionJpaRepository;
 import org.bazar.chat.adapter.outbound.persistence.reaction.ReactionJpaRepository;
 import org.bazar.chat.app.impl.service.encryption.ChatEncryptionService;
@@ -38,6 +40,10 @@ public abstract class AbstractIntegrationTest extends AbstractTest {
     protected TestDataHelper testDataHelper;
     @Autowired
     protected ChatJpaRepository chatJpaRepository;
+    @Autowired
+    protected ChatReadStateJpaRepository chatReadStateJpaRepository;
+    @Autowired
+    protected MessageReadReceiptJpaRepository messageReadReceiptJpaRepository;
     @Autowired
     protected MessageJpaRepository messageJpaRepository;
     @Autowired

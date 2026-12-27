@@ -1,6 +1,7 @@
 package org.bazar.chat.it.testutil;
 
 import builder.ChatBuilder;
+import builder.ChatReadStateBuilder;
 import builder.MessageBuilder;
 import builder.MessageReactionBuilder;
 import builder.MessageReadReceiptBuilder;
@@ -10,6 +11,7 @@ import jakarta.transaction.Transactional;
 import lombok.RequiredArgsConstructor;
 import org.bazar.chat.adapter.inbound.rest.chat.dto.V1CreateChatResponse;
 import org.bazar.chat.adapter.outbound.persistence.chat.ChatJpaRepository;
+import org.bazar.chat.adapter.outbound.persistence.chatreadstate.ChatReadStateJpaRepository;
 import org.bazar.chat.adapter.outbound.persistence.message.MessageJpaRepository;
 import org.bazar.chat.adapter.outbound.persistence.messagereadreceipt.MessageReadReceiptJpaRepository;
 import org.bazar.chat.adapter.outbound.persistence.reaction.MessageReactionJpaRepository;
@@ -40,6 +42,7 @@ public class TestDataHelper {
     private final MessageJpaRepository messageJpaRepository;
     private final MessageReactionJpaRepository messageReactionJpaRepository;
     private final MessageReadReceiptJpaRepository messageReadReceiptJpaRepository;
+    private final ChatReadStateJpaRepository chatReadStateJpaRepository;
     private final RestTestUtil restTestUtil;
     private final JdbcTemplate jdbcTemplate;
 
@@ -47,8 +50,12 @@ public class TestDataHelper {
         return chatJpaRepository.save(ChatBuilder.buildWith(spaceId));
     }
 
-    public void createMessageWith(Chat chat, UUID userId) {
-        messageJpaRepository.save(MessageBuilder.buildWith(chat, userId));
+    public Message createMessageWith(Chat chat, UUID userId) {
+        return messageJpaRepository.save(MessageBuilder.buildWith(chat, userId));
+    }
+
+    public void createChatReadStateWith(Message message, Chat chat, UUID userId) {
+        chatReadStateJpaRepository.save(ChatReadStateBuilder.buildWith(message, chat, userId));
     }
 
     public Message createMessageWith(Chat chat, UUID userId, boolean visible) {
@@ -127,6 +134,7 @@ public class TestDataHelper {
 
     public void clearTables() {
         jdbcTemplate.update("delete from outbox_record");
+        chatReadStateJpaRepository.deleteAll();
         messageReadReceiptJpaRepository.deleteAll();
         messageReactionJpaRepository.deleteAll();
         messageJpaRepository.deleteAll();

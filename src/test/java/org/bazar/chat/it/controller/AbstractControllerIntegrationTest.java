@@ -9,6 +9,7 @@ public abstract class AbstractControllerIntegrationTest extends AbstractIntegrat
     protected static final String GET_CHAT_BY_SPACE_API_URL = "/api/v1/spaces/%s/chats";
     protected static final String CREATE_CHAT_API_URL = "/api/v1/spaces/%s/chats";
     protected static final String GET_CHAT_REACTIONS_API_URL = "/api/v1/spaces/%s/chats/%s/reactions";
+    protected static final String PUT_READ_STATE_API_URL = "/api/v1/spaces/%s/chats/%s/read-state";
 
     protected static final String CREATE_MESSAGE_API_URL = "/api/v1/spaces/%s/chats/%s/messages";
     protected static final String GET_MESSAGES_BY_CHAT_ID = "/api/v1/spaces/%s/chats/%s/messages";

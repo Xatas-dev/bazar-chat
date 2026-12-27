@@ -6,6 +6,7 @@ import org.bazar.chat.domain.message.MessageReadReceipt;
 import org.springframework.stereotype.Component;
 
 import java.util.List;
+import java.util.UUID;
 
 /**
  * Имплементация репозитория для работы с сущностью информации о прочтении сообщений
@@ -18,5 +19,15 @@ public class MessageReadReceiptJpaRepositoryAdapter implements MessageReadReceip
     @Override
     public List<MessageReadReceipt> findByMessageId(Long messageId) {
         return messageReadReceiptJpaRepository.findAllByMessageId(messageId);
+    }
+
+    @Override
+    public void insertReceiptsBetweenMessageIds(UUID userId, Long chatId, Long fromMessageId, Long toMessageId) {
+        messageReadReceiptJpaRepository.insertReceipts(userId, chatId, fromMessageId, toMessageId);
+    }
+
+    @Override
+    public void insertReceiptsBeforeMessageId(UUID userId, Long chatId, Long toMessageId) {
+        messageReadReceiptJpaRepository.insertReceipts(userId, chatId, toMessageId);
     }
 }
