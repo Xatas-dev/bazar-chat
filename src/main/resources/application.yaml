@@ -54,6 +54,9 @@ kafka:
   space-delete:
     topic: space.events.delete
     group-id: space-delete-group
+  space-membership-events:
+    topic: space.membership.events
+    group-id: space-membership-events-group
   chat-events:
     topic: bazar.chat.message.events
 

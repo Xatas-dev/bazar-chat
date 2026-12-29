@@ -9,6 +9,7 @@ import org.springframework.data.jpa.repository.JpaRepository;
 
 import java.time.Instant;
 import java.util.List;
+import java.util.Optional;
 
 /**
  * Jpa репозиторий для работы с сущностью сообщения
@@ -48,4 +49,12 @@ public interface MessageJpaRepository extends JpaRepository<Message, Long> {
      * @param updatedAt Дата обновления
      */
     void deleteAllByVisibleFalseAndUpdatedAtLessThan(Instant updatedAt);
+
+    /**
+     * Найти последнее сообщение в чате
+     *
+     * @param chatId Идентификатор чата
+     * @return Сообщение
+     */
+    Optional<Message> findTopByChatIdOrderByCreatedAtDescIdDesc(Long chatId);
 }

@@ -21,6 +21,7 @@ import java.util.Map;
 
 public class AbstractKafkaIntegrationTest extends AbstractIntegrationTest {
     protected final static String SPACE_DELETE_TOPIC = "space.events.delete";
+    protected final static String SPACE_MEMBERSHIP_EVENTS_TOPIC = "space.membership.events";
 
     private final ObjectMapper mapper = TestDataTransformUtil.getTestObjectMapper();
 

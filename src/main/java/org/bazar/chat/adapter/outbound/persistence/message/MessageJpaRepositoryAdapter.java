@@ -59,4 +59,9 @@ public class MessageJpaRepositoryAdapter implements MessageRepository {
     public Message getReference(Long messageId) {
         return messageJpaRepository.getReferenceById(messageId);
     }
+
+    @Override
+    public Optional<Message> findLastMessageInChat(Long chatId) {
+        return messageJpaRepository.findTopByChatIdOrderByCreatedAtDescIdDesc(chatId);
+    }
 }
