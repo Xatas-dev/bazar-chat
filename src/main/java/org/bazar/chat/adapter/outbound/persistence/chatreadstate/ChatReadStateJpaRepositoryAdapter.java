@@ -22,4 +22,9 @@ public class ChatReadStateJpaRepositoryAdapter implements ChatReadStateRepositor
     public void save(ChatReadState chatReadState) {
         chatReadStateJpaRepository.save(chatReadState);
     }
+
+    @Override
+    public void deleteByChatIdAndUserId(Long chatId, UUID userId) {
+        chatReadStateJpaRepository.deleteChatReadStateByChatIdAndUserId(chatId, userId);
+    }
 }

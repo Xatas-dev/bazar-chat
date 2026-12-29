@@ -11,4 +11,6 @@ import java.util.UUID;
  */
 public interface ChatReadStateJpaRepository extends JpaRepository<ChatReadState, Long> {
     Optional<ChatReadState> findByChatIdAndUserId(Long chatId, UUID userId);
+
+    void deleteChatReadStateByChatIdAndUserId(Long chatId, UUID userId);
 }

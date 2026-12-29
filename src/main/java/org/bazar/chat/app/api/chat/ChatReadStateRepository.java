@@ -24,4 +24,12 @@ public interface ChatReadStateRepository {
      * @param chatReadState Информация о последней позиции прочтения пользователя по идентификатору чата
      */
     void save(ChatReadState chatReadState);
+
+    /**
+     * Удалить информацию о последней позиции прочтения пользователя по идентификатору чата
+     *
+     * @param chatId Идентификатор чата
+     * @param userId Идентификатор пользователя
+     */
+    void deleteByChatIdAndUserId(Long chatId, UUID userId);
 }

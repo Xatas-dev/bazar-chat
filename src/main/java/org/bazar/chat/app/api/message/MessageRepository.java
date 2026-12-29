@@ -76,4 +76,12 @@ public interface MessageRepository {
      * @return Прокси-объект сообщения
      */
     Message getReference(Long messageId);
+
+    /**
+     * Найти последнее сообщение в чате
+     *
+     * @param chatId Идентификатор чата
+     * @return Сообщение
+     */
+    Optional<Message> findLastMessageInChat(Long chatId);
 }
